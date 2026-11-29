@@ -140,6 +140,9 @@ button.ghost.outbtn:hover:not(:disabled) { color: var(--ink); border-color: var(
 .saved-item summary { cursor: pointer; font-weight: 500; }
 .saved-item .when { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 6px; }
 .saved-item .recipe { padding-top: 8px; }
+.ck { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; font-size: 13px; color: var(--muted); }
+.ck button { padding: 4px 10px; font-size: 13px; }
+.ck a { color: var(--accent); }
 .note { font-size: 13px; color: var(--muted); }
 .recipe h3 { font-size: 20px; margin: 0 0 4px; line-height: 1.15; }
 .recipe h4 { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-family: var(--font-body); font-weight: 600; margin: 14px 0 6px; }
@@ -315,6 +318,7 @@ button.ghost.outbtn:hover:not(:disabled) { color: var(--ink); border-color: var(
       recipes: "Recepty", recipesLede: "Recepty pro TM7 navržené z této spíže, u každého kroku čas / teplota / rychlost.",
       ask: "Nový recept? Napiš v Claude Code: <code>navrhni recept z mé spíže</code>. Claude si přečte tenhle seznam a výsledek uloží sem.",
       recipesLoading: "Načítám recepty…", noRecipes: "Zatím žádné recepty. Požádej Claude Code a objeví se tady.",
+      ckBtn: "Do Cookidoo", ckWorking: "Zakládám v Cookidoo…", ckDone: "V Cookidoo: {steps} kroků, {chips} propojení.", ckOpen: "Otevřít", ckFail: "Cookidoo: {msg}",
       recipesFail: "Recepty nelze načíst: {msg}", recipeFail: "Recept nelze otevřít: {msg}", opening: "Načítám…",
       views: "Zobrazení", tabPantry: "Spíž", tabShop: "Nákup",
       shopTitle: "Nákupní seznam", shopAdd: "Přidat na seznam", shopPh: "např. máslo",
@@ -347,6 +351,7 @@ button.ghost.outbtn:hover:not(:disabled) { color: var(--ink); border-color: var(
       recipes: "Recipes", recipesLede: "TM7 recipes designed from this pantry, with time / temperature / speed for every step.",
       ask: "For a new recipe, ask Claude Code: <code>design a recipe from my pantry</code>. It reads this list and saves the result here.",
       recipesLoading: "Loading recipes…", noRecipes: "No recipes yet. Ask Claude Code for one and it appears here.",
+      ckBtn: "To Cookidoo", ckWorking: "Creating in Cookidoo…", ckDone: "In Cookidoo: {steps} steps, {chips} links.", ckOpen: "Open", ckFail: "Cookidoo: {msg}",
       recipesFail: "Can't load recipes: {msg}", recipeFail: "Can't open this recipe: {msg}", opening: "Loading…",
       views: "Views", tabPantry: "Pantry", tabShop: "Shopping",
       shopTitle: "Shopping list", shopAdd: "Add to list", shopPh: "e.g. Butter",
@@ -917,7 +922,10 @@ button.ghost.outbtn:hover:not(:disabled) { color: var(--ink); border-color: var(
     box.innerHTML = recipeRows.length ? recipeRows.map((r) => {
       const when = new Date(r.updated).toLocaleDateString(L().locale, { day: "numeric", month: "short" });
       const body = recipeCache[r.slug] ? md(recipeCache[r.slug]) : `<p class="note">${esc(t("opening"))}</p>`;
-      return `<details class="saved-item" data-slug="${esc(r.slug)}"${open.has(r.slug) ? " open" : ""}><summary>${esc(r.title)}<span class="when">${esc(when)}</span></summary>${body}</details>`;
+      // "Do Cookidoo" only when the recipe has a Cookidoo version and the Chrome extension is installed.
+      const ck = r.cookidoo && document.documentElement.dataset.cookidooExt
+        ? `<div class="ck" data-ck="${esc(r.slug)}"><button type="button" data-ckbtn="1">${esc(t("ckBtn"))}</button><span class="ckmsg"></span></div>` : "";
+      return `<details class="saved-item" data-slug="${esc(r.slug)}"${open.has(r.slug) ? " open" : ""}><summary>${esc(r.title)}<span class="when">${esc(when)}</span></summary>${ck}${body}</details>`;
     }).join("") : `<p class="note">${esc(t("noRecipes"))}</p>`;
   }
   async function loadRecipes() {
@@ -935,6 +943,28 @@ button.ghost.outbtn:hover:not(:disabled) { color: var(--ink); border-color: var(
       d.insertAdjacentHTML("beforeend", md(text));
     } catch (e) { const n = d.querySelector(".note"); if (n) n.textContent = t("recipeFail", { msg: e.message }); }
   }, true);
+
+  // ---------- Cookidoo (via the cookidoo-extension Chrome extension) ----------
+  $("savedList").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button[data-ckbtn]");
+    if (!b) return;
+    const box = b.closest(".ck"), msg = box.querySelector(".ckmsg"), slug = box.dataset.ck;
+    b.disabled = true; msg.textContent = t("ckWorking");
+    try {
+      const { recipe } = await api("GET", "cookidoo", { slug });
+      window.postMessage({ source: "food-app", type: "cookidoo-push", slug, recipe }, location.origin);
+    } catch (e) { b.disabled = false; msg.textContent = t("ckFail", { msg: e.message }); }
+  });
+  window.addEventListener("message", (ev) => {
+    const d = ev.data;
+    if (ev.source !== window || !d || d.source !== "food-ext" || d.type !== "cookidoo-result") return;
+    const box = document.querySelector(`.ck[data-ck="${CSS.escape(d.slug)}"]`);
+    if (!box) return;
+    box.querySelector("button").disabled = false;
+    const msg = box.querySelector(".ckmsg");
+    if (d.ok) msg.innerHTML = `${esc(t("ckDone", { steps: d.steps, chips: d.chips }))} <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(t("ckOpen"))}</a>`;
+    else msg.textContent = t("ckFail", { msg: d.error });
+  });
 
   // ---------- boot ----------
   applyLang(); showView(location.hash.slice(1)); loadCatalog(); load(); loadShop(); loadRecipes(); loadNames();

@@ -268,10 +268,21 @@ if ($r === 'recipes' && $method === 'GET') {
             if (preg_match('/^#\s+(.+)/u', $line, $m)) { $title = trim($m[1]); break; }
         }
         if ($fh) fclose($fh);
-        $rows[] = ['slug' => $slug, 'title' => $title, 'updated' => gmdate('c', filemtime($f))];
+        $rows[] = ['slug' => $slug, 'title' => $title, 'updated' => gmdate('c', filemtime($f)),
+                   'cookidoo' => is_file(RECIPES . "/$slug.cookidoo.json")];
     }
     usort($rows, fn($a, $b) => strcmp($b['updated'], $a['updated']));
     out(['recipes' => $rows]);
+}
+
+// Machine-readable recipe for the "Do Cookidoo" Chrome extension (cookidoo-extension/).
+if ($r === 'cookidoo' && $method === 'GET') {
+    $slug = (string)($_GET['slug'] ?? '');
+    if (!preg_match('/^[a-z0-9-]+$/', $slug)) fail('Neplatný název receptu.');
+    $f = RECIPES . "/$slug.cookidoo.json";
+    $data = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+    if (!is_array($data)) fail('Recept pro Cookidoo nenalezen.', 404);
+    out(['recipe' => $data]);
 }
 
 if ($r === 'recipe' && $method === 'GET') {

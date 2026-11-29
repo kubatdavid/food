@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Spíž → Cookidoo",
+  "version": "1.0.0",
+  "description": "Tlačítko „Do Cookidoo“ u receptů v Domácí spíži: založí celý recept ve Vytvořených receptech (suroviny, kroky, nastavení TM7, propojené ingredience).",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://cookidoo.cz/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://food.force.local/*", "http://food.localhost/*", "http://food.localhost:18080/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
