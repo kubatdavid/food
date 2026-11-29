@@ -19,7 +19,8 @@ After changing files here: `chrome://extensions` → the extension's reload icon
 - `content.js` runs on the pantry page. It marks the page (`data-cookidoo-ext`) and relays the
   page's `postMessage({source: "food-app", type: "cookidoo-push", recipe})` to the extension.
 - `background.js` opens a cookidoo.cz tab and runs `pushRecipeToCookidoo` (`cookidoo.js`) in it:
-  1. `POST /created-recipes/cs` (form field `recipeName`) creates an empty recipe; the redirect URL holds its id.
+  1. `POST /created-recipes/cs` with JSON `{"recipeName": "…"}` creates an empty recipe and returns `{recipeId, …}`.
+     (The editor uses a native form post; the same thing sent by `fetch()` as a form gets HTTP 415.)
   2. `PATCH /created-recipes/cs/<id>` with JSON fills it in.
   Then the tab shows the finished recipe.
 

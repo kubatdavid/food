@@ -69,14 +69,16 @@ async function pushRecipeToCookidoo(recipe, opts) {
   const body = build(recipe);
   if (opts && opts.dryRun) return { body };
 
-  // 1) Create the empty recipe: the same form POST as the editor's "Vytvořit" button.
-  const created = await fetch(base, { method: 'POST', body: new URLSearchParams({ recipeName: recipe.name }), credentials: 'same-origin' });
-  const m = created.url.match(/created-recipes\/cs\/([0-9A-Z]{26})/);
-  if (!m) {
-    if (/login|ciam|auth/i.test(created.url)) throw new Error('Nejsi přihlášený v Cookidoo. Přihlas se na cookidoo.cz a zkus to znovu.');
-    throw new Error(`Cookidoo recept nezaložilo (HTTP ${created.status}).`);
-  }
-  const id = m[1];
+  // 1) Create the empty recipe. A fetch() form post gets HTTP 415; JSON {recipeName} returns {recipeId, …}.
+  const created = await fetch(base, {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ recipeName: recipe.name }),
+  });
+  if (/login|ciam|auth/i.test(created.url)) throw new Error('Nejsi přihlášený v Cookidoo. Přihlas se na cookidoo.cz a zkus to znovu.');
+  let id = null;
+  try { id = (await created.json()).recipeId; } catch (e) { /* not JSON */ }
+  if (!created.ok || !/^[0-9A-Z]{26}$/.test(id || '')) throw new Error(`Cookidoo recept nezaložilo (HTTP ${created.status}).`);
 
   // 2) Fill everything in one PATCH (what the editor sends piece by piece).
   const res = await fetch(`${base}/${id}`, {
