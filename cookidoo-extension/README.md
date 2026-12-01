@@ -44,7 +44,8 @@ Served by `api.php?r=cookidoo&slug=<slug>` from `/var/www/food/recipes/<slug>.co
 - `{"min", "sec", "temp", "rev", "speed"}`: Thermomix setting chip. Cookidoo's PATCH format for it
   is `{"type": "TTS", "data": {"speed": "1", "time": 480, "direction": "CCW", "temperature": {"value": "90", "unit": "C"}}}`,
   and the chip text is e.g. `8 min./90°C//rychlost 1` (U+E003 is the reverse glyph).
-- Not mapped yet: Varoma and TM7 programs (Restování, Vaření v páře…). Write those steps as plain text.
+- Varoma: `{"min": 25, "temp": "Varoma", "speed": 4}`, chip text `25 min./Varoma/rychlost 4`, data `temperature: {"value": "varoma"}`.
+- Not mapped yet: TM7 programs (Restování, Vaření v páře…). Write those steps as plain text.
 
 The API is undocumented. If Vorwerk changes it, the button reports the HTTP error; fill the recipe
 in the Cookidoo editor by hand in the meantime.

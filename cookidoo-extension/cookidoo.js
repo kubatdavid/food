@@ -22,7 +22,7 @@ async function pushRecipeToCookidoo(recipe, opts) {
     if (s.min) time.push(`${s.min} min.`);
     if (s.sec) time.push(`${s.sec} sek.`);
     if (time.length) parts.push(time.join(' '));
-    if (s.temp != null) parts.push(`${s.temp}°C`);
+    if (s.temp != null) parts.push(isVaroma(s) ? 'Varoma' : `${s.temp}°C`);
     if (s.rev) parts.push('');              // Cookidoo's "reverse" glyph
     parts.push(`rychlost ${s.speed}`);
     return parts.join('/');
@@ -30,9 +30,11 @@ async function pushRecipeToCookidoo(recipe, opts) {
   function settingData(s) {
     const d = { speed: String(s.speed), time: (s.min || 0) * 60 + (s.sec || 0) };
     if (s.rev) d.direction = 'CCW';
-    if (s.temp != null) d.temperature = { value: String(s.temp), unit: 'C' };
+    // Varoma is stored as {value: "varoma"} (Cookidoo drops the unit).
+    if (s.temp != null) d.temperature = isVaroma(s) ? { value: 'varoma' } : { value: String(s.temp), unit: 'C' };
     return d;
   }
+  function isVaroma(s) { return typeof s.temp === 'string' && /^varoma$/i.test(s.temp); }
   function build(r) {
     const instructions = r.steps.map((segs, si) => {
       let text = '';
